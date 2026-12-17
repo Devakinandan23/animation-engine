@@ -1,0 +1,13 @@
+__pycache__/
+*.py[cod]
+.cache/
+out/
+.env
+.venv/
+*.egg-info/
+build/
+dist/
+
+engine-root.txt
+stories/
+output/

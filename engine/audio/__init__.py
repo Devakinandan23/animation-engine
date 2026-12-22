@@ -4,9 +4,6 @@ import subprocess
 from math import ceil, pi, sin
 
 import numpy as np
-from scipy.io.wavfile import write
-from scipy.ndimage import maximum_filter1d, uniform_filter1d
-from scipy.signal import butter, sosfilt
 
 
 def ffmpeg():
@@ -40,6 +37,10 @@ def _meter(inputs, pcm=None):
 
 
 def mix(scene, voice, frames, path):
+    from scipy.io.wavfile import write
+    from scipy.ndimage import maximum_filter1d, uniform_filter1d
+    from scipy.signal import butter, sosfilt
+
     sr = 48000
     rng = np.random.default_rng(1408)
     r = rng.uniform

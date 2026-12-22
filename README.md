@@ -88,6 +88,39 @@ In Claude Code, type `/animation-engine render the quick-test`. In Codex, ask *U
 
 [Setup](docs/installation.md) · [Direct a shot](docs/workflow.md) · [Change the cast](docs/custom-characters.md) · [Fix a failed check](docs/troubleshooting.md)
 
+## Google Cloud Chirp 3 HD narration
+
+For English scripts, install the Google Cloud CLI, FFmpeg and whisper.cpp
+(`brew install whisper-cpp` on macOS). Enable Cloud Text-to-Speech and billing
+in a Google Cloud project. From the repository root, run:
+
+```sh
+gcloud auth application-default login
+curl -fL --create-dirs -o .cache/ggml-base.en.bin https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.en.bin
+```
+
+Set `ENGINE_VOICE_PROVIDER=chirp` and `GOOGLE_TTS_PROJECT=your-project-id` in
+the local `.env`. Optionally set `WHISPER_MODEL` to another whisper.cpp model path.
+Use the engine's virtual environment:
+
+```sh
+python -m engine voices --provider chirp
+python -m engine voice stories/my-short --text stories/my-short/script.txt --provider chirp
+```
+
+Achernar is the default. Select another listed voice with e.g.
+`--voice en-US-Chirp3-HD-Charon`. Each synthesis sends up to 5,000 UTF-8 bytes
+of text to Google and may incur usage charges. Whisper estimates word starts
+locally. The script supplies the caption text, unmatched words share the gap
+between recognized words, and each caption ends at the next start or the
+last speech boundary. Check the timing before directing shots. Successful
+runs replace `voice.mp3` and `words.json`. A poor transcript match stops the
+command before replacement, but Google may already have billed synthesis.
+
+Without a provider setting the engine defaults to ElevenLabs. Use
+`--provider elevenlabs` to override Chirp for one command, including
+`--audio` transcription, which uploads the recording to ElevenLabs.
+
 ## Commands
 
 The skill uses the Python interpreter in `.venv` from the repository root.

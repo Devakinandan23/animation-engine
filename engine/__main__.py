@@ -55,7 +55,8 @@ def main():
     parser = argparse.ArgumentParser(prog="python -m engine")
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("doctor")
-    sub.add_parser("voices")
+    providers = ("chirp", "elevenlabs")
+    sub.add_parser("voices").add_argument("--provider", choices=providers)
     sub.add_parser("sheet").add_argument("video", type=Path)
     sizes = {"draft": 540, "preview": 1080, "final": 2160}
     for cmd in ("new", "voice", "still", "render", "check"):
@@ -71,8 +72,9 @@ def main():
         elif cmd == "voice":
             p.add_argument("--text", type=Path)
             p.add_argument("--audio", type=Path, help="Send a recording to ElevenLabs for word times")
-            p.add_argument("--voice", default="TX3LPaxmHKxFdv7VOQHJ")
-            p.add_argument("--model", default="eleven_multilingual_v2")
+            p.add_argument("--provider", choices=providers)
+            p.add_argument("--voice", help="Chirp 3 HD voice name or ElevenLabs voice ID")
+            p.add_argument("--model", help="ElevenLabs model ID")
             p.add_argument("--speed", type=float, default=1.0)
         elif cmd == "still":
             p.add_argument("--at", required=True, nargs="+", type=float)
@@ -85,14 +87,23 @@ def main():
     cmd = args.command
     if cmd == "doctor":
         return doctor()
-    from .review import grid, save, sheet
     from .voice import _validate, synthesize, transcribe, voices
 
+    if cmd in ("voice", "voices"):
+        from dotenv import load_dotenv
+        from .voice import chirp
+
+        load_dotenv(Path.cwd() / ".env")
+        provider = args.provider or os.getenv("ENGINE_VOICE_PROVIDER", "elevenlabs")
+        if provider not in providers:
+            parser.error("ENGINE_VOICE_PROVIDER must be chirp or elevenlabs")
     if cmd == "voices":
-        for ident, name in voices():
+        for ident, name in (chirp.voices() if provider == "chirp" else voices()):
             print(ident, name)
         return 0
     if cmd == "sheet":
+        from .review import sheet
+
         sheet(args.video)
         return 0
     folder = args.dir
@@ -115,9 +126,16 @@ def main():
     if cmd == "voice":
         text = args.text.read_text(encoding="utf-8-sig") if args.text else None
         if args.audio:
+            if provider == "chirp":
+                parser.error("Chirp takes --text only. Use --provider elevenlabs to send a recording.")
             transcribe(folder, args.audio, text)
+        elif text and provider == "chirp":
+            if args.model:
+                parser.error("Chirp 3 HD uses --voice, not --model")
+            chirp.synthesize(folder, text, args.voice or chirp.DEFAULT_VOICE, args.speed)
         elif text:
-            synthesize(folder, text, args.voice, args.model, args.speed)
+            synthesize(folder, text, args.voice or "TX3LPaxmHKxFdv7VOQHJ",
+                       args.model or "eleven_multilingual_v2", args.speed)
         else:
             parser.error("voice needs --text or --audio")
         return 0
@@ -125,6 +143,7 @@ def main():
 
     from .export import render
     from .renderer import Renderer
+    from .review import grid, save
 
     scene = runpy.run_path(str(folder / "scene.py"))["scene"]
     scenes = scene if isinstance(scene, dict) else {"": scene}
